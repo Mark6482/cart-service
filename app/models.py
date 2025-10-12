@@ -17,6 +17,23 @@ class Cart(Base):
 
     items = relationship("CartItem", back_populates="cart", cascade="all, delete-orphan")
 
+
+class Dish(Base):
+    __tablename__ = "dishes"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    restaurant_id = Column(Integer, index=True)
+    category_id = Column(Integer, index=True)
+    name = Column(String, index=True)
+    description = Column(Text, nullable=True)
+    price = Column(Numeric(10, 2))
+    available = Column(Boolean, default=True)
+    is_active = Column(Boolean, default=True)
+    image_url = Column(String, nullable=True)
+    preparation_time = Column(Integer, nullable=True)  # в минутах
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
 class CartItem(Base):
     __tablename__ = "cart_items"
 

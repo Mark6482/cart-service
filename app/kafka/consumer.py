@@ -1,0 +1,59 @@
+import asyncio
+import json
+import logging
+from aiokafka import AIOKafkaConsumer
+from app.event_handlers import handle_dish_created, handle_dish_updated, handle_dish_availability_changed
+
+logger = logging.getLogger(__name__)
+
+class KafkaEventConsumer:
+    def __init__(self, bootstrap_servers: str = "localhost:9092"):
+        self.bootstrap_servers = bootstrap_servers
+        self.consumer = None
+
+    async def start(self):
+        self.consumer = AIOKafkaConsumer(
+            'dish.created',
+            'dish.updated', 
+            'dish.availability_changed',
+            bootstrap_servers=self.bootstrap_servers,
+            group_id="cart-service",
+            enable_auto_commit=False,
+            value_deserializer=lambda v: json.loads(v.decode('utf-8')) if v else None
+        )
+        await self.consumer.start()
+        await self.consume_events()
+
+    async def stop(self):
+        if self.consumer:
+            await self.consumer.stop()
+
+    async def consume_events(self):
+        try:
+            async for msg in self.consumer:
+                try:
+                    if not msg.value:
+                        continue
+                        
+                    event_data = msg.value
+                    event_type = event_data.get('event_type')
+                    
+                    logger.info(f"Received event from restaurant-service: {event_type}")
+                    
+                    if event_type == 'dish.created':
+                        await handle_dish_created(event_data)
+                    elif event_type == 'dish.updated':
+                        await handle_dish_updated(event_data)
+                    elif event_type == 'dish.availability_changed':
+                        await handle_dish_availability_changed(event_data)
+                    else:
+                        logger.warning(f"Unknown event type from restaurant-service: {event_type}")
+                    
+                    await self.consumer.commit()
+                    
+                except Exception as e:
+                    logger.error(f"Error processing restaurant-service message: {e}")
+        except Exception as e:
+            logger.error(f"Consumer error: {e}")
+
+event_consumer = KafkaEventConsumer()
