@@ -78,7 +78,7 @@ async def get_dish_info(db: AsyncSession, dish_id: int, restaurant_id: int):
             detail=f"Dish {dish_id} not found in restaurant {restaurant_id}"
         )
     
-    if not dish.available:
+    if not dish.is_available:
         raise HTTPException(
             status_code=400, 
             detail=f"Dish {dish.name} is not available"
@@ -87,7 +87,7 @@ async def get_dish_info(db: AsyncSession, dish_id: int, restaurant_id: int):
     return {
         "name": dish.name,
         "price": dish.price,
-        "available": dish.available,
+        "available": dish.is_available,
         "category_id": dish.category_id
     }
 
@@ -329,6 +329,11 @@ async def checkout_cart_endpoint(
         payment_status=payment_status,
         transaction_id=transaction_id
     )
+
+@app.get("/health")
+async def health_check():
+    """Проверка здоровья сервиса"""
+    return {"status": "healthy", "service": "cart-service"}
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8002)

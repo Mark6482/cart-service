@@ -27,7 +27,7 @@ class Dish(Base):
     name = Column(String, index=True)
     description = Column(Text, nullable=True)
     price = Column(Numeric(10, 2))
-    available = Column(Boolean, default=True)
+    is_available = Column(Boolean, default=True)  # Исправлено: is_available вместо available
     is_active = Column(Boolean, default=True)
     image_url = Column(String, nullable=True)
     preparation_time = Column(Integer, nullable=True)  # в минутах

@@ -27,11 +27,11 @@ async def create_or_update_dish(db: AsyncSession, dish_data: Dict[str, Any]):
     
     await db.commit()
 
-async def update_dish_availability(db: AsyncSession, dish_id: int, restaurant_id: int, available: bool):
+async def update_dish_availability(db: AsyncSession, dish_id: int, restaurant_id: int, is_available: bool):
     """Обновляет доступность блюда"""
     dish = await get_dish(db, dish_id, restaurant_id)
     if dish:
-        dish.available = available
+        dish.is_available = is_available  # Исправлено: is_available
         await db.commit()
 
 async def get_restaurant_dishes(db: AsyncSession, restaurant_id: int):

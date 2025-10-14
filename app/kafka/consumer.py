@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from aiokafka import AIOKafkaConsumer
-from app.event_handlers import handle_dish_created, handle_dish_updated, handle_dish_availability_changed
+from app.event_handlers import handle_dish_created, handle_dish_updated, handle_dish_availability_changed, handle_dish_deleted
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +16,7 @@ class KafkaEventConsumer:
             'dish.created',
             'dish.updated', 
             'dish.availability_changed',
+            'dish.deleted',
             bootstrap_servers=self.bootstrap_servers,
             group_id="cart-service",
             enable_auto_commit=False,
@@ -46,6 +47,8 @@ class KafkaEventConsumer:
                         await handle_dish_updated(event_data)
                     elif event_type == 'dish.availability_changed':
                         await handle_dish_availability_changed(event_data)
+                    elif event_type == 'dish.deleted':
+                        await handle_dish_deleted(event_data)
                     else:
                         logger.warning(f"Unknown event type from restaurant-service: {event_type}")
                     

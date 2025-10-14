@@ -20,7 +20,7 @@ async def handle_dish_created(event_data: dict):
                 "name": data['name'],
                 "description": data.get('description'),
                 "price": data['price'],
-                "available": data.get('available', True),
+                "is_available": data.get('is_available', True),  # Исправлено: is_available
                 "image_url": data.get('image_url'),
                 "preparation_time": data.get('preparation_time')
             }
@@ -46,7 +46,7 @@ async def handle_dish_updated(event_data: dict):
                 "name": data.get('name'),
                 "description": data.get('description'),
                 "price": data.get('price'),
-                "available": data.get('available'),
+                "is_available": data.get('is_available'),  # Исправлено: is_available
                 "image_url": data.get('image_url'),
                 "preparation_time": data.get('preparation_time')
             }
@@ -69,9 +69,27 @@ async def handle_dish_availability_changed(event_data: dict):
         
         async with AsyncSessionLocal() as db:
             await update_dish_availability(
-                db, data['dish_id'], data['restaurant_id'], data['available']
+                db, data['dish_id'], data['restaurant_id'], data['is_available']  # Исправлено: is_available
             )
-            logger.info(f"Updated dish {data['dish_id']} availability to {data['available']}")
+            logger.info(f"Updated dish {data['dish_id']} availability to {data['is_available']}")
             
     except Exception as e:
         logger.error(f"Error handling dish_availability_changed event: {e}", exc_info=True)
+
+async def handle_dish_deleted(event_data: dict):
+    """Обработка события удаления блюда"""
+    logger.info(f"Handling dish_deleted event: {event_data}")
+    
+    try:
+        data = event_data['data']
+        
+        async with AsyncSessionLocal() as db:
+            from app.crud_dish import get_dish
+            dish = await get_dish(db, data['dish_id'], data['restaurant_id'])
+            if dish:
+                dish.is_active = False  # Помечаем как неактивное вместо удаления
+                await db.commit()
+                logger.info(f"Marked dish {data['dish_id']} as inactive")
+            
+    except Exception as e:
+        logger.error(f"Error handling dish_deleted event: {e}", exc_info=True)
