@@ -10,6 +10,7 @@ from app.schemas import (
     CartResponse, CartCreate, CartItemCreate, CartItemUpdate,
     CheckoutRequest, CheckoutResponse, DeleteResponse
 )
+from app.schemas import CartItemResponse
 from app.crud import (
     get_cart_by_user_or_session, create_cart, get_cart_by_id,
     add_item_to_cart, update_cart_item, remove_item_from_cart,
@@ -243,9 +244,9 @@ async def checkout_cart_endpoint(
     session_id: Optional[str] = Header(None, alias="X-Session-Id"),
     db: AsyncSession = Depends(get_db)
 ):
-    # Используем user_id и session_id из заголовков, если не переданы в теле
-    actual_user_id = checkout_request.user_id or user_id
-    actual_session_id = checkout_request.session_id or session_id
+    # Используем user_id и session_id только из заголовков
+    actual_user_id = user_id
+    actual_session_id = session_id
     
     cart = await get_cart_by_user_or_session(db, actual_user_id, actual_session_id)
     if not cart:
@@ -259,7 +260,19 @@ async def checkout_cart_endpoint(
     
     is_valid = len(validation_errors) == 0
     
+    payment_status = None
+    transaction_id = None
+
     if is_valid:
+        # Простая имитация оплаты: принимаем оплату, если сумма > 0
+        # Здесь может быть интеграция с внешней платёжной системой
+        if fixed_price > 0:
+            payment_status = "paid"
+            import uuid as _uuid
+            transaction_id = str(_uuid.uuid4())
+        else:
+            payment_status = "failed"
+
         # Отправляем событие оформления корзины
         cart_data = {
             "cart_id": cart.id,
@@ -277,7 +290,11 @@ async def checkout_cart_endpoint(
             ],
             "total_price": float(cart.total_price),
             "delivery_address": checkout_request.delivery_address,
-            "special_instructions": checkout_request.special_instructions
+            "special_instructions": checkout_request.special_instructions,
+            "payment": {
+                "status": payment_status,
+                "transaction_id": transaction_id
+            }
         }
         
         await event_producer.send_cart_checked_out(cart_data)
@@ -308,7 +325,9 @@ async def checkout_cart_endpoint(
         items=cart_items_response,
         validation_errors=validation_errors,
         is_valid=is_valid,
-        message="Cart checked out successfully" if is_valid else "Validation failed"
+        message="Cart checked out successfully" if is_valid else "Validation failed",
+        payment_status=payment_status,
+        transaction_id=transaction_id
     )
 
 if __name__ == "__main__":

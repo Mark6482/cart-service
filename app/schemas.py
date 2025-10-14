@@ -52,8 +52,6 @@ class CartResponse(BaseModel):
 
 # 3. Схемы оформления заказа (используют CartItemResponse)
 class CheckoutRequest(BaseModel):
-    user_id: Optional[int] = None
-    session_id: Optional[str] = None
     delivery_address: Dict[str, Any]
     special_instructions: Optional[str] = None
 
@@ -67,6 +65,8 @@ class CheckoutResponse(BaseModel):
     validation_errors: List[str] = []
     is_valid: bool
     message: str = ""
+    payment_status: Optional[str] = None
+    transaction_id: Optional[str] = None
 
 # 4. Вспомогательные схемы
 class DeleteResponse(BaseModel):
