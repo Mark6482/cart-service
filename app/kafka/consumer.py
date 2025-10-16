@@ -20,6 +20,7 @@ class KafkaEventConsumer:
             bootstrap_servers=self.bootstrap_servers,
             group_id="cart-service",
             enable_auto_commit=False,
+            auto_offset_reset='earliest',
             value_deserializer=lambda v: json.loads(v.decode('utf-8')) if v else None
         )
         await self.consumer.start()

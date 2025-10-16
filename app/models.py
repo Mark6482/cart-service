@@ -27,7 +27,8 @@ class Dish(Base):
     name = Column(String, index=True)
     description = Column(Text, nullable=True)
     price = Column(Numeric(10, 2))
-    is_available = Column(Boolean, default=True)  # Исправлено: is_available вместо available
+    # Map ORM attribute is_available to DB column 'available' to match existing schema
+    is_available = Column('available', Boolean, default=True)
     is_active = Column(Boolean, default=True)
     image_url = Column(String, nullable=True)
     preparation_time = Column(Integer, nullable=True)  # в минутах
