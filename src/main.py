@@ -11,10 +11,12 @@ from app.schemas import (
     CheckoutRequest, CheckoutResponse, DeleteResponse
 )
 from app.schemas import CartItemResponse
-from app.crud import (
+from app.crud_cart import (
     get_cart_by_user_or_session, create_cart, get_cart_by_id,
-    add_item_to_cart, update_cart_item, remove_item_from_cart,
-    clear_cart, checkout_cart, deactivate_cart
+    clear_cart, deactivate_cart
+)
+from app.crud_item import (
+    add_item_to_cart, update_cart_item, remove_item_from_cart
 )
 from app.kafka.producer import event_producer
 from app.kafka.consumer import event_consumer
