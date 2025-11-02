@@ -2,12 +2,19 @@ import asyncio
 import json
 import logging
 from aiokafka import AIOKafkaConsumer
-from app.event_handlers import handle_dish_created, handle_dish_updated, handle_dish_availability_changed, handle_dish_deleted
+
+from src.core.config import settings
+from src.services.event_handlers import (
+    handle_dish_created, 
+    handle_dish_updated, 
+    handle_dish_availability_changed, 
+    handle_dish_deleted
+)
 
 logger = logging.getLogger(__name__)
 
 class KafkaEventConsumer:
-    def __init__(self, bootstrap_servers: str = "localhost:9092"):
+    def __init__(self, bootstrap_servers: str = settings.KAFKA_BOOTSTRAP_SERVERS):
         self.bootstrap_servers = bootstrap_servers
         self.consumer = None
 
@@ -18,7 +25,7 @@ class KafkaEventConsumer:
             'dish.availability_changed',
             'dish.deleted',
             bootstrap_servers=self.bootstrap_servers,
-            group_id="cart-service",
+            group_id=settings.KAFKA_GROUP_ID,
             enable_auto_commit=False,
             auto_offset_reset='earliest',
             value_deserializer=lambda v: json.loads(v.decode('utf-8')) if v else None
@@ -60,4 +67,5 @@ class KafkaEventConsumer:
         except Exception as e:
             logger.error(f"Consumer error: {e}")
 
+# Глобальный экземпляр consumer
 event_consumer = KafkaEventConsumer()

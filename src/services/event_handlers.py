@@ -1,7 +1,8 @@
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.database import AsyncSessionLocal
-from app.crud_dish import create_or_update_dish, update_dish_availability
+
+from src.db.session import AsyncSessionLocal
+from src.services.dish_service import DishService
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +14,7 @@ async def handle_dish_created(event_data: dict):
         data = event_data['data']
         
         async with AsyncSessionLocal() as db:
+            dish_service = DishService(db)
             dish_data = {
                 "id": data['dish_id'],
                 "restaurant_id": data['restaurant_id'],
@@ -20,12 +22,12 @@ async def handle_dish_created(event_data: dict):
                 "name": data['name'],
                 "description": data.get('description'),
                 "price": data['price'],
-                "is_available": data.get('is_available', True),  # Исправлено: is_available
+                "is_available": data.get('is_available', True),
                 "image_url": data.get('image_url'),
                 "preparation_time": data.get('preparation_time')
             }
             
-            await create_or_update_dish(db, dish_data)
+            await dish_service.create_or_update_dish(dish_data)
             logger.info(f"Successfully created/updated dish {data['dish_id']}")
             
     except Exception as e:
@@ -39,6 +41,7 @@ async def handle_dish_updated(event_data: dict):
         data = event_data['data']
         
         async with AsyncSessionLocal() as db:
+            dish_service = DishService(db)
             dish_data = {
                 "id": data['dish_id'],
                 "restaurant_id": data['restaurant_id'],
@@ -46,7 +49,7 @@ async def handle_dish_updated(event_data: dict):
                 "name": data.get('name'),
                 "description": data.get('description'),
                 "price": data.get('price'),
-                "is_available": data.get('is_available'),  # Исправлено: is_available
+                "is_available": data.get('is_available'),
                 "image_url": data.get('image_url'),
                 "preparation_time": data.get('preparation_time')
             }
@@ -54,7 +57,7 @@ async def handle_dish_updated(event_data: dict):
             # Убираем None значения
             dish_data = {k: v for k, v in dish_data.items() if v is not None}
             
-            await create_or_update_dish(db, dish_data)
+            await dish_service.create_or_update_dish(dish_data)
             logger.info(f"Successfully updated dish {data['dish_id']}")
             
     except Exception as e:
@@ -68,8 +71,9 @@ async def handle_dish_availability_changed(event_data: dict):
         data = event_data['data']
         
         async with AsyncSessionLocal() as db:
-            await update_dish_availability(
-                db, data['dish_id'], data['restaurant_id'], data['is_available']  # Исправлено: is_available
+            dish_service = DishService(db)
+            await dish_service.update_dish_availability(
+                data['dish_id'], data['restaurant_id'], data['is_available']
             )
             logger.info(f"Updated dish {data['dish_id']} availability to {data['is_available']}")
             
@@ -84,10 +88,10 @@ async def handle_dish_deleted(event_data: dict):
         data = event_data['data']
         
         async with AsyncSessionLocal() as db:
-            from app.crud_dish import get_dish
-            dish = await get_dish(db, data['dish_id'], data['restaurant_id'])
+            dish_service = DishService(db)
+            dish = await dish_service.get_dish(data['dish_id'], data['restaurant_id'])
             if dish:
-                dish.is_active = False  # Помечаем как неактивное вместо удаления
+                dish.is_active = False
                 await db.commit()
                 logger.info(f"Marked dish {data['dish_id']} as inactive")
             

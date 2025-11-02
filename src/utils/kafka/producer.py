@@ -4,10 +4,12 @@ from datetime import datetime
 from aiokafka import AIOKafkaProducer
 import logging
 
+from src.core.config import settings
+
 logger = logging.getLogger(__name__)
 
 class KafkaEventProducer:
-    def __init__(self, bootstrap_servers: str = "localhost:9092"):
+    def __init__(self, bootstrap_servers: str = settings.KAFKA_BOOTSTRAP_SERVERS):
         self.bootstrap_servers = bootstrap_servers
         self.producer = None
 
@@ -40,5 +42,5 @@ class KafkaEventProducer:
         except Exception as e:
             logger.error(f"Failed to send cart checked out event: {e}")
 
-# Глобальный экземпляр продюсера
+# Глобальный экземпляр producer
 event_producer = KafkaEventProducer()
