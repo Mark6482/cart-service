@@ -37,12 +37,14 @@ class CartService:
                 )
             )
         
+        calculated_total = await CartService.calculate_cart_total(cart)
+
         return CartResponse(
             id=cart.id,
             user_id=cart.user_id,
             session_id=cart.session_id,
             restaurant_id=cart.restaurant_id,
-            total_price=cart.total_price,
+            total_price=calculated_total,
             items=cart_items_response,
             created_at=cart.created_at,
             updated_at=cart.updated_at
@@ -147,8 +149,8 @@ class CartService:
         return cart
 
     async def checkout_cart(
-        self, user_id: Optional[int], session_id: Optional[str], checkout_request: CheckoutRequest
-    ):
+    self, user_id: Optional[int], session_id: Optional[str], checkout_request: CheckoutRequest
+):
         cart = await self.get_cart_by_user_or_session(user_id, session_id)
         if not cart:
             return None
@@ -156,6 +158,8 @@ class CartService:
         if not cart.items:
             raise HTTPException(status_code=400, detail="Cart is empty")
         
+        await self.update_cart_total(cart.id)
+
         # Валидация блюд
         dish_service = DishService(self.db)
         validation_errors, fixed_price = await dish_service.validate_cart_items(cart)
@@ -173,6 +177,11 @@ class CartService:
             else:
                 payment_status = "failed"
 
+            # Преобразуем delivery_address в словарь
+            delivery_address_dict = {}
+            if checkout_request.delivery_address:
+                delivery_address_dict = checkout_request.delivery_address.dict()
+            
             # Отправляем событие оформления корзины
             cart_data = {
                 "cart_id": cart.id,
@@ -189,7 +198,7 @@ class CartService:
                     for item in cart.items
                 ],
                 "total_price": float(cart.total_price),
-                "delivery_address": checkout_request.delivery_address,
+                "delivery_address": delivery_address_dict,
                 "special_instructions": checkout_request.special_instructions,
                 "payment": {
                     "status": payment_status,
@@ -217,11 +226,13 @@ class CartService:
                 )
             )
         
+        actual_total = fixed_price if fixed_price > 0 else cart.total_price
+
         return CheckoutResponse(
             cart_id=cart.id,
             restaurant_id=cart.restaurant_id,
             total_price=cart.total_price,
-            fixed_price=fixed_price if fixed_price > 0 else cart.total_price,
+            fixed_price=actual_total,
             items=cart_items_response,
             validation_errors=validation_errors,
             is_valid=is_valid,
@@ -229,3 +240,12 @@ class CartService:
             payment_status=payment_status,
             transaction_id=transaction_id
         )
+
+    @staticmethod
+    async def calculate_cart_total(cart: Cart) -> Decimal:
+        """Статический метод для расчета суммы корзины без сохранения в БД"""
+        total = Decimal('0')
+        for item in cart.items:
+            # Используем Decimal для точных расчетов
+            total += Decimal(str(item.dish_price)) * item.quantity
+        return total

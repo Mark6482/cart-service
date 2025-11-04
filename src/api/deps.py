@@ -12,10 +12,10 @@ async def get_user_session(
     return {"user_id": user_id, "session_id": session_id}
 
 async def get_restaurant_id(
-    restaurant_id: int = Header(..., alias="X-Restaurant-Id"),
-) -> int:
+    x_restaurant_id: Optional[int] = Header(None, alias="X-Restaurant-Id"),
+) -> Optional[int]:
     """Dependency для получения restaurant_id из заголовков"""
-    return restaurant_id
+    return x_restaurant_id
 
 # Общие зависимости
 get_db_session = Depends(get_db)
