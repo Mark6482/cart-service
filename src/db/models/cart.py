@@ -8,9 +8,9 @@ class Cart(Base):
     __tablename__ = "carts"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, index=True)
-    session_id = Column(String, index=True)
-    restaurant_id = Column(Integer)
+    user_id = Column(Integer, index=True, nullable=True)
+    session_id = Column(String, index=True, nullable=True)
+    restaurant_id = Column(Integer, nullable=True)
     total_price = Column(Numeric(10, 2), default=0)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

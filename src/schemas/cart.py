@@ -17,7 +17,7 @@ class CartResponse(BaseModel):
     id: int
     user_id: Optional[int]
     session_id: Optional[str]
-    restaurant_id: int
+    restaurant_id: Optional[int]
     total_price: Decimal
     items: List[CartItemResponse] = []
     created_at: datetime

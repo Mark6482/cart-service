@@ -1,7 +1,7 @@
 import logging
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.session import AsyncSessionLocal
+from src.services.cart_service import CartService
 from src.services.dish_service import DishService
 
 logger = logging.getLogger(__name__)
@@ -97,3 +97,82 @@ async def handle_dish_deleted(event_data: dict):
             
     except Exception as e:
         logger.error(f"Error handling dish_deleted event: {e}", exc_info=True)
+
+async def handle_user_created(event_data: dict):
+    """Обработка создания нового пользователя"""
+    db = None
+    try:
+        user_data = event_data.get('data', {})
+        user_id = user_data.get('id')
+        
+        if not user_id:
+            logger.error("User created event missing user ID")
+            return
+        
+        logger.info(f"Creating cart for new user: {user_id}")
+        
+        db = AsyncSessionLocal()
+        cart_service = CartService(db)
+        
+        # Проверяем, нет ли уже корзины для этого пользователя
+        existing_cart = await cart_service.get_cart_by_user_or_session(user_id=user_id)
+        if existing_cart:
+            logger.info(f"Cart already exists for user: {user_id}")
+            return
+        
+        # Создаем новую корзину для пользователя
+        await cart_service.create_user_cart(user_id)
+        await db.commit()  # Явно коммитим изменения
+        logger.info(f"Successfully created cart for user: {user_id}")
+        
+    except Exception as e:
+        if db:
+            await db.rollback()  # Откатываем в случае ошибки
+        logger.error(f"Error handling user.created event: {e}")
+    finally:
+        if db:
+            await db.close()  # Всегда закрываем сессию
+
+async def handle_user_updated(event_data: dict):
+    """Обработка обновления пользователя"""
+    try:
+        user_data = event_data.get('data', {})
+        user_id = user_data.get('id')
+        
+        logger.info(f"User updated event received for user: {user_id}")
+        # Пока просто логируем
+        
+    except Exception as e:
+        logger.error(f"Error handling user.updated event: {e}")
+
+async def handle_user_deleted(event_data: dict):
+    """Обработка удаления пользователя"""
+    db = None
+    try:
+        user_data = event_data.get('data', {})
+        user_id = user_data.get('id')
+        
+        if not user_id:
+            logger.error("User deleted event missing user ID")
+            return
+        
+        logger.info(f"Deleting cart for user: {user_id}")
+        
+        db = AsyncSessionLocal()
+        cart_service = CartService(db)
+        
+        cart = await cart_service.get_cart_by_user_or_session(user_id=user_id)
+        if cart:
+            await cart_service.deactivate_cart(cart.id)
+            await db.commit() 
+            logger.info(f"Successfully deactivated cart for deleted user: {user_id}")
+        else:
+            logger.info(f"No active cart found for deleted user: {user_id}")
+            
+    except Exception as e:
+        if db:
+            await db.rollback()  
+        logger.error(f"Error handling user.deleted event: {e}")
+    finally:
+        if db:
+            await db.close()
