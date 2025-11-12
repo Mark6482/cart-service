@@ -60,12 +60,16 @@ class CartService:
                 select(Cart)
                 .options(selectinload(Cart.items))
                 .filter(and_(Cart.user_id == user_id, Cart.is_active == True))
+                .order_by(Cart.created_at.desc())  
+                .limit(1) 
             )
         elif session_id:
             result = await self.db.execute(
                 select(Cart)
                 .options(selectinload(Cart.items))
                 .filter(and_(Cart.session_id == session_id, Cart.is_active == True))
+                .order_by(Cart.created_at.desc()) 
+                .limit(1)  
             )
         else:
             return None
@@ -82,25 +86,66 @@ class CartService:
         self, user_id: Optional[int] = None, session_id: Optional[str] = None, restaurant_id: Optional[int] = None
     ):
         """Получить существующую корзину или создать новую"""
+        await self.deactivate_old_carts(user_id, session_id)
+        
         cart = await self.get_cart_by_user_or_session(user_id, session_id)
         
         if cart:
-        # Если корзина найдена, но у нее нет restaurant_id, а он передан - обновляем
             if cart.restaurant_id is None and restaurant_id is not None:
                 cart.restaurant_id = restaurant_id
                 self.db.add(cart)
                 await self.db.commit()
                 await self.db.refresh(cart)
-            elif restaurant_id:
-                # Создаем новую корзину только если передан restaurant_id
-                cart_data = CartCreate(
-                    user_id=user_id,
-                    session_id=session_id,
-                    restaurant_id=restaurant_id
-                )
-                cart = await self.create_cart(cart_data)
+        elif restaurant_id:
+            cart_data = CartCreate(
+                user_id=user_id,
+                session_id=session_id,
+                restaurant_id=restaurant_id
+            )
+            cart = await self.create_cart(cart_data)
         
         return cart
+    
+    async def deactivate_old_carts(self, user_id: Optional[int] = None, session_id: Optional[str] = None):
+        """Деактивирует все старые активные корзины, оставляя только самую новую"""
+        try:
+            newest_cart = await self.get_cart_by_user_or_session(user_id, session_id)
+            if not newest_cart:
+                return
+            
+            if user_id:
+                result = await self.db.execute(
+                    select(Cart)
+                    .filter(and_(
+                        Cart.user_id == user_id, 
+                        Cart.is_active == True,
+                        Cart.id != newest_cart.id  
+                    ))
+                )
+            elif session_id:
+                result = await self.db.execute(
+                    select(Cart)
+                    .filter(and_(
+                        Cart.session_id == session_id, 
+                        Cart.is_active == True,
+                        Cart.id != newest_cart.id 
+                    ))
+                )
+            else:
+                return
+            
+            old_carts = result.scalars().all()
+            for cart in old_carts:
+                cart.is_active = False
+                self.db.add(cart)
+            
+            if old_carts:
+                await self.db.commit()
+                logger.info(f"Deactivated {len(old_carts)} old carts for user_id={user_id}, session_id={session_id}")
+                
+        except Exception as e:
+            await self.db.rollback()
+            logger.error(f"Error deactivating old carts: {e}")
 
     async def add_item_to_cart(
         self, user_id: Optional[int], session_id: Optional[str], restaurant_id: int, item: CartItemCreate
@@ -149,7 +194,6 @@ class CartService:
         if not cart:
             raise HTTPException(status_code=404, detail="Cart not found")
         
-        # Удаляем все элементы корзины
         for item in cart.items:
             await self.db.delete(item)
         cart.total_price = Decimal('0')
@@ -164,21 +208,22 @@ class CartService:
         return cart
 
     async def checkout_cart(
-    self, user_id: Optional[int], session_id: Optional[str], checkout_request: CheckoutRequest
-):
+        self, user_id: Optional[int], session_id: Optional[str], checkout_request: CheckoutRequest
+    ):
+        await self.deactivate_old_carts(user_id, session_id)
+        
         cart = await self.get_cart_by_user_or_session(user_id, session_id)
         if not cart:
             raise HTTPException(
-            status_code=404, 
-            detail=f"Cart not found for user_id: {user_id}, session_id: {session_id}"
-        )
+                status_code=404, 
+                detail=f"Cart not found for user_id: {user_id}, session_id: {session_id}"
+            )
         
         if not cart.items:
             raise HTTPException(status_code=400, detail="Cart is empty")
         
         await self.update_cart_total(cart.id)
 
-        # Валидация блюд
         dish_service = DishService(self.db)
         validation_errors, fixed_price = await dish_service.validate_cart_items(cart)
         
@@ -187,7 +232,6 @@ class CartService:
         transaction_id = None
 
         if is_valid:
-            # Имитация оплаты
             if fixed_price > 0:
                 payment_status = "paid"
                 import uuid as _uuid
@@ -195,12 +239,10 @@ class CartService:
             else:
                 payment_status = "failed"
 
-            # Преобразуем delivery_address в словарь
             delivery_address_dict = {}
             if checkout_request.delivery_address:
                 delivery_address_dict = checkout_request.delivery_address.dict()
             
-            # Отправляем событие оформления корзины
             cart_data = {
                 "cart_id": cart.id,
                 "user_id": user_id,
@@ -226,10 +268,11 @@ class CartService:
             
             await event_producer.send_cart_checked_out(cart_data)
             
-            # Деактивируем корзину
             await self.deactivate_cart(cart.id)
+            
+            new_cart = await self.create_new_cart_after_checkout(user_id, session_id, cart.restaurant_id)
+            logger.info(f"Created new empty cart after checkout: {new_cart.id}")
         
-        # Формируем элементы корзины для ответа
         cart_items_response = []
         for item in cart.items:
             cart_items_response.append(
@@ -247,7 +290,7 @@ class CartService:
         actual_total = fixed_price if fixed_price > 0 else cart.total_price
 
         return CheckoutResponse(
-            cart_id=cart.id,
+            cart_id=cart.id,  
             restaurant_id=cart.restaurant_id,
             total_price=cart.total_price,
             fixed_price=actual_total,
@@ -258,20 +301,47 @@ class CartService:
             payment_status=payment_status,
             transaction_id=transaction_id
         )
+    
+    async def create_new_cart_after_checkout(
+        self, 
+        user_id: Optional[int], 
+        session_id: Optional[str]
+    ) -> Cart:
+        """Создает новую пустую корзину после оформления заказа"""
+        try:
+            new_cart = Cart(
+                user_id=user_id,
+                session_id=session_id,
+                total_price=0,
+                is_active=True
+            )
+            
+            self.db.add(new_cart)
+            await self.db.commit()
+            await self.db.refresh(new_cart)
+            
+            logger.info(f"Created new cart after checkout: id={new_cart.id}, user_id={user_id}")
+            return new_cart
+            
+        except Exception as e:
+            await self.db.rollback()
+            logger.error(f"Error creating new cart after checkout: {e}")
+            raise HTTPException(
+                status_code=500, 
+                detail="Failed to create new cart after checkout"
+            )
 
     @staticmethod
     async def calculate_cart_total(cart: Cart) -> Decimal:
         """Статический метод для расчета суммы корзины без сохранения в БД"""
         total = Decimal('0')
         for item in cart.items:
-            # Используем Decimal для точных расчетов
             total += Decimal(str(item.dish_price)) * item.quantity
         return total
     
     async def create_user_cart(self, user_id: int):
         """Создание корзины для нового пользователя"""
         try:
-            # Проверяем, нет ли уже активной корзины
             existing_cart = await self.get_cart_by_user_or_session(user_id=user_id)
             if existing_cart:
                 logger.info(f"Cart already exists for user: {user_id}")

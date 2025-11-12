@@ -17,7 +17,6 @@ async def get_cart(
     db: AsyncSession = get_db_session,
 ):
     """Получить корзину пользователя"""
-    # ИСПРАВЛЕНО: создаем экземпляр CartService
     cart_service = CartService(db)
     cart = await cart_service.get_cart_by_user_or_session(
         user_session["user_id"], user_session["session_id"]
@@ -34,8 +33,7 @@ async def add_item_to_cart(
     db: AsyncSession = get_db_session,
 ):
     """Добавить блюдо в корзину"""
-    # Нужно получить restaurant_id из заголовков
-   
+
     cart_service = CartService(db)
     cart = await cart_service.add_item_to_cart(
         user_session["user_id"], 
@@ -61,7 +59,6 @@ async def update_cart_item(
         item_update
     )
     
-    # ИСПРАВЛЕНО: создаем экземпляр CartService для сериализации
     cart_service = CartService(db)
     return await cart_service.serialize_cart_response(cart)
 

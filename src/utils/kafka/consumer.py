@@ -51,7 +51,6 @@ class KafkaEventConsumer:
                     event_data = msg.value
                     event_type = event_data.get('event_type')
                     
-                    # Определяем тип события и вызываем соответствующий обработчик
                     if msg.topic == 'user-events':
                         logger.info(f"Received user event: {event_type}")
                         
@@ -65,7 +64,6 @@ class KafkaEventConsumer:
                             logger.warning(f"Unknown user event type: {event_type}")
                     
                     else:
-                        # Обработка dish событий (существующая логика)
                         logger.info(f"Received event from restaurant-service: {event_type}")
                         
                         if event_type == 'dish.created':
@@ -86,5 +84,4 @@ class KafkaEventConsumer:
         except Exception as e:
             logger.error(f"Consumer error: {e}")
 
-# Глобальный экземпляр consumer
 event_consumer = KafkaEventConsumer()

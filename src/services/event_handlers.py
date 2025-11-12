@@ -54,7 +54,6 @@ async def handle_dish_updated(event_data: dict):
                 "preparation_time": data.get('preparation_time')
             }
             
-            # Убираем None значения
             dish_data = {k: v for k, v in dish_data.items() if v is not None}
             
             await dish_service.create_or_update_dish(dish_data)
@@ -114,24 +113,22 @@ async def handle_user_created(event_data: dict):
         db = AsyncSessionLocal()
         cart_service = CartService(db)
         
-        # Проверяем, нет ли уже корзины для этого пользователя
         existing_cart = await cart_service.get_cart_by_user_or_session(user_id=user_id)
         if existing_cart:
             logger.info(f"Cart already exists for user: {user_id}")
             return
         
-        # Создаем новую корзину для пользователя
         await cart_service.create_user_cart(user_id)
-        await db.commit()  # Явно коммитим изменения
+        await db.commit() 
         logger.info(f"Successfully created cart for user: {user_id}")
         
     except Exception as e:
         if db:
-            await db.rollback()  # Откатываем в случае ошибки
+            await db.rollback()  
         logger.error(f"Error handling user.created event: {e}")
     finally:
         if db:
-            await db.close()  # Всегда закрываем сессию
+            await db.close()  
 
 async def handle_user_updated(event_data: dict):
     """Обработка обновления пользователя"""
@@ -140,7 +137,6 @@ async def handle_user_updated(event_data: dict):
         user_id = user_data.get('id')
         
         logger.info(f"User updated event received for user: {user_id}")
-        # Пока просто логируем
         
     except Exception as e:
         logger.error(f"Error handling user.updated event: {e}")

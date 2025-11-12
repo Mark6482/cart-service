@@ -42,5 +42,4 @@ class KafkaEventProducer:
         except Exception as e:
             logger.error(f"Failed to send cart checked out event: {e}")
 
-# Глобальный экземпляр producer
 event_producer = KafkaEventProducer()

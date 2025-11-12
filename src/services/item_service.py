@@ -20,7 +20,6 @@ class ItemService:
         return result.scalar_one_or_none()
 
     async def add_item_to_cart(self, cart_id: int, item: CartItemCreate, dish_name: str, dish_price: float):
-        # Проверяем, есть ли уже такое блюдо в корзине
         result = await self.db.execute(
             select(CartItem).filter(
                 and_(CartItem.cart_id == cart_id, CartItem.dish_id == item.dish_id)
@@ -29,14 +28,12 @@ class ItemService:
         existing_item = result.scalar_one_or_none()
         
         if existing_item:
-            # Обновляем количество существующего элемента
             existing_item.quantity += item.quantity
             if item.special_instructions:
                 existing_item.special_instructions = item.special_instructions
             await self.db.commit()
             await self.db.refresh(existing_item)
         else:
-            # Создаем новый элемент
             db_item = CartItem(
                 cart_id=cart_id,
                 dish_id=item.dish_id,
@@ -49,7 +46,6 @@ class ItemService:
             await self.db.commit()
             await self.db.refresh(db_item)
         
-        # Обновляем общую сумму корзины
         cart_service = CartService(self.db)
         await cart_service.update_cart_total(cart_id)
         
@@ -72,7 +68,6 @@ class ItemService:
         await self.db.commit()
         await self.db.refresh(db_item)
         
-        # Обновляем общую сумму корзины
         await cart_service.update_cart_total(cart.id)
         
         return await cart_service.get_cart_by_id(cart.id)
@@ -90,7 +85,6 @@ class ItemService:
         await self.db.delete(db_item)
         await self.db.commit()
         
-        # Обновляем общую сумму корзины
         await cart_service.update_cart_total(cart.id)
         
         return True

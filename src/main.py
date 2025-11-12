@@ -17,16 +17,13 @@ app = FastAPI(
     version="1.0.0"
     )
 
-# Подключаем роутеры
 app.include_router(api_router, prefix="/api/v1")
 
 @app.on_event("startup")
 async def startup_event():
-    # Создаем таблицы
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     
-    # Запускаем Kafka producer и consumer
     try:
         await event_producer.start()
         logger.info("Kafka producer initialized successfully")

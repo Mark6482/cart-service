@@ -48,12 +48,10 @@ class DishService:
         existing_dish = await self.get_dish(dish_data['id'])
         
         if existing_dish:
-            # Обновляем существующее блюдо
             for key, value in dish_data.items():
                 if hasattr(existing_dish, key):
                     setattr(existing_dish, key, value)
         else:
-            # Создаем новое блюдо
             new_dish = Dish(**dish_data)
             self.db.add(new_dish)
         
@@ -87,7 +85,6 @@ class DishService:
             try:
                 dish_info = await self.get_dish_info(item.dish_id, cart.restaurant_id)
                 
-                # Проверяем, не изменилась ли цена
                 current_price = dish_info["price"]
                 if current_price != item.dish_price:
                     validation_errors.append(
