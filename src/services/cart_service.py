@@ -151,6 +151,14 @@ class CartService:
         self, user_id: Optional[int], session_id: Optional[str], restaurant_id: int, item: CartItemCreate
     ):
         from .item_service import ItemService
+
+        if user_id:
+            user_has_cart = await self.check_user_has_active_cart(user_id)
+            if not user_has_cart:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"User with id {user_id} not found or doesn't have an active cart"
+                )
         
         dish_service = DishService(self.db)
         dish_info = await dish_service.get_dish_info(item.dish_id, restaurant_id)
@@ -169,6 +177,22 @@ class CartService:
         await item_service.add_item_to_cart(cart.id, item, dish_info["name"], dish_info["price"])
         
         return await self.get_cart_by_id(cart.id)
+    
+    async def check_user_has_active_cart(self, user_id: int) -> bool:
+        """Проверяет существование пользователя через наличие активной корзины"""
+        try:
+            result = await self.db.execute(
+                select(Cart)
+                .filter(Cart.user_id == user_id)
+                .limit(1)
+            )
+            existing_cart = result.scalar_one_or_none()
+            
+            return existing_cart is not None
+            
+        except Exception as e:
+            logger.error(f"Error checking user existence via cart: {e}")
+            return False
 
     async def get_cart_by_id(self, cart_id: int):
         result = await self.db.execute(
@@ -270,7 +294,7 @@ class CartService:
             
             await self.deactivate_cart(cart.id)
             
-            new_cart = await self.create_new_cart_after_checkout(user_id, session_id, cart.restaurant_id)
+            new_cart = await self.create_new_cart_after_checkout(user_id, session_id)
             logger.info(f"Created new empty cart after checkout: {new_cart.id}")
         
         cart_items_response = []
